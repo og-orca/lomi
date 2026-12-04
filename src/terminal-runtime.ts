@@ -2030,10 +2030,14 @@ export class TerminalRuntime {
     let command = this.nextCommand;
     this.nextCommand = undefined;
     if (!command && prompt && !prompt.marker.isDisposed) {
-      command = commandText(buffer, {
-        row: prompt.marker.line,
-        column: prompt.column,
-      });
+      // Windows and other devices repaint rows on the way, so nothing there is sure.
+      const local =
+        !windows && !this.remote && !this.hostBinding && !this.attachedSession;
+      command = commandText(
+        buffer,
+        { row: prompt.marker.line, column: prompt.column },
+        local,
+      );
     }
     if (!command) return;
     const block: CommandBlock = {

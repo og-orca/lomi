@@ -1,4 +1,4 @@
-import type { IBuffer } from "@xterm/xterm";
+import type { IBuffer, IBufferLine } from "@xterm/xterm";
 
 export function* inputChunks(text: string, size = 16_384): Generator<string> {
   for (let offset = 0; offset < text.length;) {
@@ -48,18 +48,39 @@ export function oscLinkAllowed(
   return (event.ctrlKey || event.metaKey) && /^https?:\/\//i.test(uri);
 }
 
-/** The typed command on screen, from the end of the prompt to the cursor. */
+/** Whether text fills the row to the edge. A right prompt leaves a gap. */
+function rowIsFull(line: IBufferLine, from: number): boolean {
+  for (let column = from; column < line.length; column++) {
+    const cell = line.getCell(column);
+    // The second half of a wide character has no text and no width.
+    if (!cell?.getChars() && cell?.getWidth() !== 0) return false;
+  }
+  // Shells also paint blanks over old text, so a blank edge proves nothing.
+  return line.getCell(line.length - 1)?.getChars() !== " ";
+}
+
+/**
+ * The typed command on screen, from the end of the prompt to the cursor.
+ * Rows are joined only when the text surely wrapped: joining two real lines
+ * would change the command.
+ */
 export function commandText(
   buffer: IBuffer,
   prompt: { row: number; column: number },
+  joinWrapped: boolean,
 ): string {
-  const lines: string[] = [];
+  let text = "";
   for (let row = prompt.row; row <= buffer.baseY + buffer.cursorY; row++) {
-    lines.push(
-      buffer
-        .getLine(row)
-        ?.translateToString(true, row === prompt.row ? prompt.column : 0) ?? "",
-    );
+    const line = buffer.getLine(row);
+    if (!line) continue;
+    const from = row === prompt.row ? prompt.column : 0;
+    const wrapped =
+      joinWrapped &&
+      !!buffer.getLine(row + 1)?.isWrapped &&
+      // The mark alone can be left over from older text in that row.
+      rowIsFull(line, from);
+    text += line.translateToString(!wrapped, from);
+    if (!wrapped) text += "\n";
   }
-  return lines.join("\n").trim();
+  return text.trim();
 }
