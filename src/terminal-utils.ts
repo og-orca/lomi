@@ -1,3 +1,5 @@
+import type { IBuffer } from "@xterm/xterm";
+
 export function* inputChunks(text: string, size = 16_384): Generator<string> {
   for (let offset = 0; offset < text.length;) {
     let end = Math.min(offset + size, text.length);
@@ -44,4 +46,20 @@ export function oscLinkAllowed(
   uri: string,
 ): boolean {
   return (event.ctrlKey || event.metaKey) && /^https?:\/\//i.test(uri);
+}
+
+/** The typed command on screen, from the end of the prompt to the cursor. */
+export function commandText(
+  buffer: IBuffer,
+  prompt: { row: number; column: number },
+): string {
+  const lines: string[] = [];
+  for (let row = prompt.row; row <= buffer.baseY + buffer.cursorY; row++) {
+    lines.push(
+      buffer
+        .getLine(row)
+        ?.translateToString(true, row === prompt.row ? prompt.column : 0) ?? "",
+    );
+  }
+  return lines.join("\n").trim();
 }

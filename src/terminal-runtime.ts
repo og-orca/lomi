@@ -23,6 +23,7 @@ import { api, errorMessage, macOS, windows } from "./api";
 import { newId } from "./model";
 import type { Pane, ShellProfile } from "./model";
 import {
+  commandText,
   inputChunks,
   osc7Directory,
   oscLinkAllowed,
@@ -2029,22 +2030,10 @@ export class TerminalRuntime {
     let command = this.nextCommand;
     this.nextCommand = undefined;
     if (!command && prompt && !prompt.marker.isDisposed) {
-      const lines: string[] = [];
-      for (
-        let row = prompt.marker.line;
-        row <= buffer.baseY + buffer.cursorY;
-        row++
-      ) {
-        lines.push(
-          buffer
-            .getLine(row)
-            ?.translateToString(
-              true,
-              row === prompt.marker.line ? prompt.column : 0,
-            ) ?? "",
-        );
-      }
-      command = lines.join("\n").trim();
+      command = commandText(buffer, {
+        row: prompt.marker.line,
+        column: prompt.column,
+      });
     }
     if (!command) return;
     const block: CommandBlock = {
